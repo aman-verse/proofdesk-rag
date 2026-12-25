@@ -18,7 +18,9 @@
 
 **Why does retrieval success differ from answer success?** Run the benchmark and examine “Where are client files located?” The correct passage ranks highly but misses an evidence threshold. Lowering that threshold can also increase unsupported drafts.
 
-**How would you scale it?** Store versioned chunks and model IDs, filter access and expiry before retrieval, batch ingestion in workers, compare approximate search with exact recall and record approval history. Measure p95 latency, reviewer correction rate and unsupported approvals on held-out vendors.
+**What survives a restart?** Each named snapshot has a SQL catalog entry and its own Qdrant collection. The SQL entry supplies the passages for lexical search and the eligible point IDs for vector search. The restart test checks that only the new question is embedded. Expiration is evaluated again when reopening a library.
+
+**How would you scale it?** The current implementation asks Qdrant for all eligible scores to preserve the small-corpus ranking formula. At larger sizes, retrieve separate top-k candidate sets, measure recall loss against exact search, batch ingestion in workers and enforce tenant permissions before retrieval. Measure p95 latency, reviewer correction rate and unsupported approvals on held-out vendors.
 
 ## Résumé bullet
 

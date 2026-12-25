@@ -103,7 +103,7 @@ def terms(s):
 
 
 def bm25(query, docs):
-    avg = sum(map(len, docs)) / len(docs)
+    avg = sum(map(len, docs)) / len(docs) or 1
     scores = np.zeros(len(docs))
     for term in query:
         freq = np.array([d.count(term) for d in docs])
@@ -152,7 +152,7 @@ def draft(q, context):
 
 
 class Index:
-    def __init__(self, chunks):
+    def __init__(self, chunks, dense_search=None):
         if not 1 <= len(chunks) <= 500:
             raise ValueError("Use 1–500 passages from current sources.")
         self.chunks = chunks
@@ -160,12 +160,16 @@ class Index:
             [t for t in re.findall(r"\w+", c.text.lower()) if t not in STOP]
             for c in chunks
         ]
-        self.vectors = embed([c.text for c in chunks])
+        self.dense_search = dense_search
+        self.vectors = None if dense_search else embed([c.text for c in chunks])
 
     def search(self, q, mode="hybrid"):
         query = terms(q)
         sparse = bm25(query, self.docs)
-        dense = self.vectors @ embed([q])[0]
+        vector = embed([q])[0]
+        dense = (
+            self.dense_search(vector) if self.dense_search else self.vectors @ vector
+        )
         fused = fuse(sparse, dense)
         hits = []
         for i in range(len(self.docs)):

@@ -9,3 +9,6 @@ requests>=2.32,<3
 pytest>=8,<10
 httpx>=0.28,<1
 reportlab>=4,<6
+qdrant-client>=1.14,<2
+SQLAlchemy>=2.0,<3
+psycopg[binary]>=3.2,<4

@@ -60,16 +60,21 @@ async function review(sample){
       form.append('demo','true')
       form.append('questions',data.questions.join('\n'))
     }else{
-      for(const file of $('files').files)form.append('files',file)
-      form.append('dates',JSON.stringify([...$('expiry').querySelectorAll('input')].map(e=>e.value)))
+      if($('library').value)form.append('library_id',$('library').value)
+      else{
+        for(const file of $('files').files)form.append('files',file)
+        form.append('dates',JSON.stringify([...$('expiry').querySelectorAll('input')].map(e=>e.value)))
+        if($('saveAs').value.trim())form.append('save_as',$('saveAs').value.trim())
+      }
       form.append('questions',$('qs').value)
     }
-    const res=await fetch('/review',{method:'POST',body:form})
+    const res=await fetch('/review',{method:'POST',body:form,headers:form.has('save_as')?{'X-ProofDesk':'save'}:{}})
     if(res.status>=500)throw Error('Inference failed. Check the model files and server log.')
     const data=await res.json()
     if(!res.ok)throw Error(data.detail)
     rows=data.rows;current=0;filter='All'
-    $('title').textContent=sample?'Northstar AI':'Document review'
+    $('title').textContent=sample?'Northstar AI':form.get('save_as')||(data.library_id?$('library').selectedOptions[0].textContent:'Document review')
+    $('saveAs').value=''
     $('meta').textContent=(sample?'Fictional sample  ·  ':'')+data.count+' passages indexed'+(data.excluded.length?'  ·  Expired and excluded — '+data.excluded.join(', '):'')
     $('export').disabled=false
     $('setup').close()
@@ -77,7 +82,44 @@ async function review(sample){
   }catch(e){$($('setup').open?'error':'meta').textContent=e.message}
   finally{$('run').disabled=$('reset').disabled=$('new').disabled=false;$('run').textContent='Run review →'}
 }
-$('new').onclick=()=>$('setup').showModal()
+function switchSource(){
+  const saved=!!$('library').value
+  $('upload').hidden=saved
+  $('files').required=!saved
+  $('remove').hidden=!saved
+}
+$('library').onchange=switchSource
+async function refreshLibraries(){
+  $('library').replaceChildren(new Option('Upload documents',''))
+  switchSource()
+  $('storage').textContent='Checking saved libraries…'
+  try{
+    const res=await fetch('/libraries')
+    if(!res.ok)throw Error()
+    const data=await res.json()
+    for(const item of data.libraries)$('library').add(new Option(item.name,item.id))
+    $('storage').textContent=data.libraries.length+' saved · '+data.backend
+    $('saveAs').disabled=false
+  }catch{
+    $('storage').textContent='Saved libraries unavailable. One-time uploads still work.'
+    $('saveAs').disabled=true
+    $('saveAs').value=''
+  }
+}
+$('new').onclick=()=>{
+  $('error').textContent=''
+  $('setup').showModal()
+  refreshLibraries()
+}
+$('remove').onclick=async()=>{
+  const id=$('library').value
+  if(!id||!confirm('Delete this library and its stored vectors? Any open review will remain visible until you refresh.'))return
+  try{
+    const res=await fetch('/libraries/'+id,{method:'DELETE'})
+    if(!res.ok)throw Error()
+    await refreshLibraries()
+  }catch{$('error').textContent='Could not delete library.'}
+}
 $('close').onclick=()=>$('setup').close()
 $('reset').onclick=()=>review(true)
 $('form').onsubmit=e=>{e.preventDefault();review(false)}

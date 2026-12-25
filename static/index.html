@@ -16,8 +16,15 @@
 <dialog id="setup"><form id="form">
 <button id="close" type="button" aria-label="Close">×</button><h2>New review</h2>
 <p>Use trusted local files. Each run replaces your current review.</p>
+<label>Evidence source<select id="library"><option value="">Upload documents</option></select></label>
+<p id="storage"></p>
+<button id="remove" type="button" hidden>Delete library</button>
+<div id="upload">
 <label>Evidence library · PDF, TXT or MD<input type="file" multiple required id="files" accept=".txt,.pdf,.md"></label>
 <div id="expiry"></div>
+<label>Save as a reusable library (optional)<input id="saveAs" maxlength="80" placeholder="Leave blank for a one-time review"></label>
+<p>Named libraries retain extracted text and vectors on disk. A synced project folder may copy them to cloud storage.</p>
+</div>
 <label>Import questions from CSV · one column named question<input type="file" id="csv" accept=".csv"></label>
 <label>Questions · one per line<textarea id="qs" required rows="6" placeholder="Where is customer data hosted?"></textarea></label>
 <p id="error" role="alert"></p>

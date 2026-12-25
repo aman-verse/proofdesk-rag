@@ -33,6 +33,28 @@ Open [the workspace](http://127.0.0.1:8147) or [FastAPI docs](http://127.0.0.1:8
 3. Open **Gap**. The only ISO certificate is in an expired file. Export CSV and check that only the approved answer is populated.
 4. Click **New review**. Upload trusted text PDFs, UTF-8 TXT or Markdown files, add optional expiry dates, and paste questions or import [the one-column CSV](sample/questions.csv). One question per physical line. A new review or refresh clears previous approvals.
 
+## Reuse an evidence library
+
+Open **New review**, upload trusted documents, give the library a name and run the review. On the next review, choose that name under **Evidence source**. Enter a different question without re-uploading the files. Leave the name blank for a one-time upload.
+
+The default is SQLite plus embedded Qdrant. The first saved review embeds the documents once. After a restart, [library.py](library.py) loads passages from SQL, rebuilds BM25 terms and queries the stored Qdrant vectors with each new question. Expiry is inclusive through the selected date and checked on every review. Expired documents are excluded from both search paths. Snapshots are immutable. Save revisions under a new name and use **Delete library** to remove old snapshots.
+
+**Storage and privacy.** The default `.proofdesk/` directory is ignored by Git. OneDrive or another sync client may still copy it. For sensitive data, set `PROOFDESK_DATA` to a private, unsynced directory before starting the server. A named library retains extracted text, filenames, expiry dates, passage metadata and embeddings. Questions, approvals and original files are excluded from the library. Deleting a library does not erase an already displayed review, downloaded CSV or backup.
+
+### PostgreSQL and Qdrant server options
+
+To use PostgreSQL, point `PROOFDESK_DATABASE_URL` at an existing database with permission to create tables. To use a standalone Qdrant server, set `QDRANT_URL` and optionally `QDRANT_API_KEY`. Either backend can be switched independently. For example, in PowerShell with an existing local PostgreSQL database and credentials supplied through the PostgreSQL password file, run
+
+```powershell
+$env:PROOFDESK_DATABASE_URL = "postgresql://proofdesk@127.0.0.1:5432/proofdesk"
+$env:QDRANT_URL = "http://127.0.0.1:6333"
+python -m uvicorn app:app --host 127.0.0.1 --port 8147
+```
+
+Omit the Qdrant URL for embedded mode. Check **New review** for the active backend. Keep one worker and a matching catalog/vector store pair. Changing storage settings does not migrate data. Back up both stores together. SQL publishes a snapshot after its vectors are written. These are separate stores without a distributed transaction, so crashes can leave orphaned collections.
+
+To exercise the PostgreSQL integration on Python 3.12, install the optional test dependency with `python -m pip install pgserver==0.1.4`, set `$env:TEST_POSTGRES = "1"` and run `python -m pytest test_library.py -q`. The API tests use temporary PostgreSQL instances and embedded Qdrant. The remaining storage tests use temporary SQLite databases. The restart test checks that only the query is embedded when a library is reopened.
+
 ## How it works
 
 ```mermaid
@@ -52,7 +74,7 @@ flowchart LR
   L --> M[CSV]
 ```
 
-- [app.py](app.py) exposes a stateless review endpoint. The demo caches only the fictional index. Custom files are processed per request. Multipart handling may use temporary files.
+- [app.py](app.py) exposes review, library listing and deletion endpoints. Saving requires a name and the `X-ProofDesk: save` request header. This guards against accidental form submissions and provides no authentication. The demo caches only the fictional index. Multipart handling may use temporary files.
 - [rag.py](rag.py) keeps page boundaries, splits paragraphs into windows of 120 words with 20 words of overlap and records the page, passage ordinal and document hash prefix. The § number is the passage position on that page.
 - [inference.py](inference.py) uses ONNX Runtime, masked mean pooling and L2 normalization. Exact vector search fits the 500-passage limit. BM25 uses word frequencies and length normalization.
 - Reciprocal rank fusion sums 1/(60 + rank) for positive hits in each top ten. Final score is 0.65 × cosine + 0.25 × query term coverage + 3 × RRF. This heuristic is not calibrated confidence.
