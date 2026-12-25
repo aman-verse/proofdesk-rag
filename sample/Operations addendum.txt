@@ -1,0 +1,7 @@
+Application logs are retained for 90 days before automatic deletion.
+
+We notify account owners of confirmed service incidents within 24 hours.
+
+Administrators must use multi-factor authentication.
+
+We review production access permissions quarterly.

@@ -1,0 +1,11 @@
+Application logs are retained for 30 days before automatic deletion.
+
+Customer data is hosted in Frankfurt, Germany.
+
+Enterprise plans support single sign-on through SAML 2.0.
+
+Disaster recovery tests take place twice a year.
+
+Database backups run daily and expire after 14 days.
+
+We encrypt stored customer data using provider-managed keys.
